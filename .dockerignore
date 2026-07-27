@@ -1,0 +1,10 @@
+.worktrees/
+**/build/
+.gradle/
+**/.gradle/
+*.class
+.idea/
+**/*.iml
+out/
+.git/
+docs/
