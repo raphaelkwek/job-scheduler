@@ -14,7 +14,10 @@ public class JobHandlerRegistry {
 
     public JobHandlerRegistry(List<JobHandler> handlers) {
         this.handlersByType = handlers.stream()
-                .collect(Collectors.toMap(JobHandler::jobType, handler -> handler));
+                .collect(Collectors.toMap(JobHandler::jobType, handler -> handler, (a, b) -> {
+                    throw new IllegalStateException("Duplicate handler for job type '" + a.jobType() + "': "
+                            + a.getClass().getSimpleName() + " and " + b.getClass().getSimpleName());
+                }));
     }
 
     public JobHandler find(String jobType) {

@@ -22,6 +22,18 @@ class JobHandlerRegistryTest {
         }
     }
 
+    private static class DuplicateStubHandler implements JobHandler {
+        @Override
+        public String jobType() {
+            return "stub";
+        }
+
+        @Override
+        public String execute(String payload) {
+            return payload;
+        }
+    }
+
     @Test
     void findsRegisteredHandlerByType() {
         JobHandlerRegistry registry = new JobHandlerRegistry(List.of(new StubHandler()));
@@ -37,5 +49,11 @@ class JobHandlerRegistryTest {
 
         assertThatThrownBy(() -> registry.find("unknown"))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void throwsWhenTwoHandlersShareTheSameJobType() {
+        assertThatThrownBy(() -> new JobHandlerRegistry(List.of(new StubHandler(), new DuplicateStubHandler())))
+                .isInstanceOf(IllegalStateException.class);
     }
 }
