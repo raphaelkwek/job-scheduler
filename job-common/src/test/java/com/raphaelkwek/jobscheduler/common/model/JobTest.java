@@ -52,4 +52,47 @@ class JobTest {
         assertThatThrownBy(() -> job.transitionTo(JobStatus.SUCCEEDED))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void runningCanTransitionToFailed() {
+        Job job = new Job(UUID.randomUUID(), "image-resize", "{}");
+        job.transitionTo(JobStatus.RUNNING);
+
+        job.transitionTo(JobStatus.FAILED);
+
+        assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
+    }
+
+    @Test
+    void failedCanTransitionToRunning() {
+        Job job = new Job(UUID.randomUUID(), "image-resize", "{}");
+        job.transitionTo(JobStatus.RUNNING);
+        job.transitionTo(JobStatus.FAILED);
+
+        job.transitionTo(JobStatus.RUNNING);
+
+        assertThat(job.getStatus()).isEqualTo(JobStatus.RUNNING);
+    }
+
+    @Test
+    void failedCanTransitionToDeadLetter() {
+        Job job = new Job(UUID.randomUUID(), "image-resize", "{}");
+        job.transitionTo(JobStatus.RUNNING);
+        job.transitionTo(JobStatus.FAILED);
+
+        job.transitionTo(JobStatus.DEAD_LETTER);
+
+        assertThat(job.getStatus()).isEqualTo(JobStatus.DEAD_LETTER);
+    }
+
+    @Test
+    void deadLetterCannotTransitionAnywhere() {
+        Job job = new Job(UUID.randomUUID(), "image-resize", "{}");
+        job.transitionTo(JobStatus.RUNNING);
+        job.transitionTo(JobStatus.FAILED);
+        job.transitionTo(JobStatus.DEAD_LETTER);
+
+        assertThatThrownBy(() -> job.transitionTo(JobStatus.RUNNING))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }
