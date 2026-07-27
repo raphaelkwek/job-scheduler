@@ -14,10 +14,12 @@ import org.springframework.kafka.core.KafkaTemplate;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -33,6 +35,9 @@ class JobServiceTest {
 
     @Test
     void submitJobSavesPendingJobAndPublishesEvent() {
+        when(kafkaTemplate.send(anyString(), anyString(), any(JobEvent.class)))
+                .thenReturn(CompletableFuture.completedFuture(null));
+
         JobService jobService = new JobService(jobRepository, kafkaTemplate);
 
         Job job = jobService.submitJob("image-resize", "{\"width\":100}");
@@ -41,8 +46,10 @@ class JobServiceTest {
         verify(jobRepository).save(job);
 
         ArgumentCaptor<JobEvent> eventCaptor = ArgumentCaptor.forClass(JobEvent.class);
-        verify(kafkaTemplate).send(eq(JobTopics.PENDING), any(String.class), eventCaptor.capture());
+        verify(kafkaTemplate).send(eq(JobTopics.PENDING), eq(job.getId().toString()), eventCaptor.capture());
         assertThat(eventCaptor.getValue().getJobId()).isEqualTo(job.getId());
+        assertThat(eventCaptor.getValue().getType()).isEqualTo("image-resize");
+        assertThat(eventCaptor.getValue().getPayload()).isEqualTo("{\"width\":100}");
     }
 
     @Test
