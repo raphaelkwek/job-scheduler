@@ -43,13 +43,20 @@ services:
     depends_on:
       - postgres
       - kafka
+    restart: on-failure
 
-  # Known limitation (deliberately deferred, not fixed here): plain `depends_on` only waits
-  # for api-service's container to start, not for its Spring context / Hibernate DDL (schema
-  # creation, since api-service runs ddl-auto=update and worker-service runs ddl-auto=none) to
-  # finish. A worker could in principle query the `jobs` table before it exists. Fixing this
-  # properly needs a healthcheck (e.g. via Spring Boot Actuator, not yet added to this plan) and
-  # `depends_on: condition: service_healthy` -- out of scope for this plan, tracked as a known gap.
+  # Known limitation (deliberately deferred, not fixed here): every `depends_on` edge in this
+  # file resolves to `condition: service_started` (container process started), not readiness.
+  # None of them wait for Postgres/Kafka to actually be ready to accept connections, or for
+  # api-service's Spring context / Hibernate DDL (schema creation, since api-service runs
+  # ddl-auto=update and worker-service runs ddl-auto=none) to finish. In principle this means:
+  # (a) api-service or worker-service could crash on their first connection attempt if Postgres
+  # or Kafka is slow to boot, and (b) a worker could query the `jobs` table before api-service
+  # has created it. `restart: on-failure` below is an interim, low-cost mitigation that makes
+  # such a first-boot crash self-healing instead of requiring a manual restart -- it does not fix
+  # the underlying race. Fixing this properly needs healthchecks (e.g. via Spring Boot Actuator,
+  # not yet added to this plan) and `depends_on: condition: service_healthy` -- out of scope for
+  # this plan, tracked as a known gap.
   worker-service:
     build:
       context: .
@@ -63,6 +70,7 @@ services:
       - postgres
       - kafka
       - api-service
+    restart: on-failure
 
 volumes:
   postgres-data:
