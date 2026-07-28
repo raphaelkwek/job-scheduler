@@ -54,6 +54,15 @@ class JobTest {
     }
 
     @Test
+    void pendingCanTransitionToFailed() {
+        Job job = new Job(UUID.randomUUID(), "image-resize", "{}");
+
+        job.transitionTo(JobStatus.FAILED);
+
+        assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
+    }
+
+    @Test
     void runningCanTransitionToFailed() {
         Job job = new Job(UUID.randomUUID(), "image-resize", "{}");
         job.transitionTo(JobStatus.RUNNING);

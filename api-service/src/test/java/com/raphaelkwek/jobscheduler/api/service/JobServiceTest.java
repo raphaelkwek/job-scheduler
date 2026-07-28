@@ -5,6 +5,7 @@ import com.raphaelkwek.jobscheduler.api.repository.JobRepository;
 import com.raphaelkwek.jobscheduler.common.kafka.JobTopics;
 import com.raphaelkwek.jobscheduler.common.model.Job;
 import com.raphaelkwek.jobscheduler.common.model.JobEvent;
+import com.raphaelkwek.jobscheduler.common.model.JobStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -21,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -50,6 +52,19 @@ class JobServiceTest {
         assertThat(eventCaptor.getValue().getJobId()).isEqualTo(job.getId());
         assertThat(eventCaptor.getValue().getType()).isEqualTo("image-resize");
         assertThat(eventCaptor.getValue().getPayload()).isEqualTo("{\"width\":100}");
+    }
+
+    @Test
+    void submitJobMarksJobFailedWhenPublishFails() {
+        when(kafkaTemplate.send(anyString(), anyString(), any(JobEvent.class)))
+                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("broker unreachable")));
+
+        JobService jobService = new JobService(jobRepository, kafkaTemplate);
+
+        Job job = jobService.submitJob("image-resize", "{\"width\":100}");
+
+        assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
+        verify(jobRepository, times(2)).save(job);
     }
 
     @Test

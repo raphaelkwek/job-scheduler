@@ -5,6 +5,7 @@ import com.raphaelkwek.jobscheduler.api.repository.JobRepository;
 import com.raphaelkwek.jobscheduler.common.kafka.JobTopics;
 import com.raphaelkwek.jobscheduler.common.model.Job;
 import com.raphaelkwek.jobscheduler.common.model.JobEvent;
+import com.raphaelkwek.jobscheduler.common.model.JobStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -33,6 +34,8 @@ public class JobService {
                 .whenComplete((result, ex) -> {
                     if (ex != null) {
                         log.error("Failed to publish JobEvent for job {}", id, ex);
+                        job.transitionTo(JobStatus.FAILED);
+                        jobRepository.save(job);
                     }
                 });
         return job;

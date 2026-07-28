@@ -64,7 +64,7 @@ public class Job {
 
     private static boolean isValidTransition(JobStatus from, JobStatus to) {
         return switch (from) {
-            case PENDING -> to == JobStatus.RUNNING;
+            case PENDING -> to == JobStatus.RUNNING || to == JobStatus.FAILED;
             case RUNNING -> to == JobStatus.SUCCEEDED || to == JobStatus.FAILED;
             case FAILED -> to == JobStatus.RUNNING || to == JobStatus.DEAD_LETTER;
             case SUCCEEDED, DEAD_LETTER -> false;
