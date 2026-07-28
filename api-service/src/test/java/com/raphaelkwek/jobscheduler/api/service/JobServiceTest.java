@@ -16,6 +16,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -56,6 +57,13 @@ class JobServiceTest {
 
     @Test
     void submitJobMarksJobFailedWhenPublishFails() {
+        AtomicReference<Job> savedJob = new AtomicReference<>();
+        when(jobRepository.save(any(Job.class))).thenAnswer(invocation -> {
+            Job argument = invocation.getArgument(0);
+            savedJob.set(argument);
+            return argument;
+        });
+        when(jobRepository.findById(any(UUID.class))).thenAnswer(invocation -> Optional.of(savedJob.get()));
         when(kafkaTemplate.send(anyString(), anyString(), any(JobEvent.class)))
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("broker unreachable")));
 

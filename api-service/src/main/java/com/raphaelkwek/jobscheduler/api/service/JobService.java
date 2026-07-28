@@ -34,8 +34,14 @@ public class JobService {
                 .whenComplete((result, ex) -> {
                     if (ex != null) {
                         log.error("Failed to publish JobEvent for job {}", id, ex);
-                        job.transitionTo(JobStatus.FAILED);
-                        jobRepository.save(job);
+                        try {
+                            jobRepository.findById(id).ifPresent(failedJob -> {
+                                failedJob.transitionTo(JobStatus.FAILED);
+                                jobRepository.save(failedJob);
+                            });
+                        } catch (Exception saveEx) {
+                            log.error("Failed to persist FAILED status for job {} after publish failure", id, saveEx);
+                        }
                     }
                 });
         return job;
