@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: worker-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/jobscheduler}
+    username: ${SPRING_DATASOURCE_USERNAME:jobscheduler}
+    password: ${SPRING_DATASOURCE_PASSWORD:jobscheduler}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: job-workers
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.raphaelkwek.jobscheduler.common.model"

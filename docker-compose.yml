@@ -1,0 +1,82 @@
+services:
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      # Auto-created topics (jobs.pending, jobs.completed, jobs.dlq) default to 1 partition
+      # otherwise, which means Kafka consumer-group rebalancing can never assign more than one
+      # worker-service replica any work -- the other replicas sit permanently idle regardless of
+      # load. Set to at least the number of worker replicas you intend to scale to in the demo
+      # (--scale worker-service=3) so partitions can actually spread across them.
+      KAFKA_NUM_PARTITIONS: 3
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    environment:
+      POSTGRES_DB: jobscheduler
+      POSTGRES_USER: jobscheduler
+      POSTGRES_PASSWORD: jobscheduler
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  api-service:
+    build:
+      context: .
+      dockerfile: api-service/Dockerfile
+    container_name: api-service
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/jobscheduler
+      SPRING_DATASOURCE_USERNAME: jobscheduler
+      SPRING_DATASOURCE_PASSWORD: jobscheduler
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      - postgres
+      - kafka
+    restart: on-failure
+
+  # Known limitation (deliberately deferred, not fixed here): every `depends_on` edge in this
+  # file resolves to `condition: service_started` (container process started), not readiness.
+  # None of them wait for Postgres/Kafka to actually be ready to accept connections, or for
+  # api-service's Spring context / Hibernate DDL (schema creation, since api-service runs
+  # ddl-auto=update and worker-service runs ddl-auto=none) to finish. In principle this means:
+  # (a) api-service or worker-service could crash on their first connection attempt if Postgres
+  # or Kafka is slow to boot, and (b) a worker could query the `jobs` table before api-service
+  # has created it. `restart: on-failure` below is an interim, low-cost mitigation that makes
+  # such a first-boot crash self-healing instead of requiring a manual restart -- it does not fix
+  # the underlying race. Fixing this properly needs healthchecks (e.g. via Spring Boot Actuator,
+  # not yet added to this plan) and `depends_on: condition: service_healthy` -- out of scope for
+  # this plan, tracked as a known gap.
+  worker-service:
+    build:
+      context: .
+      dockerfile: worker-service/Dockerfile
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/jobscheduler
+      SPRING_DATASOURCE_USERNAME: jobscheduler
+      SPRING_DATASOURCE_PASSWORD: jobscheduler
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      - postgres
+      - kafka
+      - api-service
+    restart: on-failure
+
+volumes:
+  postgres-data:
